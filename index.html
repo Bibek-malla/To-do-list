@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>To-Do-List</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="script.js">
+
+
+</head>
+<body>
+    <div class="container">
+        <h1>To do List</h1>
+        <form id="taskForm" class="input-section" onsubmit="handleSubmit(event)">
+            <div class="form-header">
+                <h2 id="formMode">Add New Task</h2>
+                <button type="button" id="cancelBtn" class="cancel-btn" onclick="cancelEdit()" style="display: none">Cancel Edit</button>
+            </div>
+            <input type="hidden" id="taskId" value="">
+            
+            <div class="input-group">
+                <label for="taskTitle">Task Title*</label>
+                <input type="text" id="taskTitle" placeholder="Enter task title..." required>
+            </div>
+            
+            <div class="input-group">
+                <label for="taskDueDate">Due Date*</label>
+                <input type="datetime-local" id="taskDueDate" required>
+            </div>
+            
+            <div class="input-group">
+                <label for="taskPriority">Priority*</label>
+                <select id="taskPriority" required>
+                    <option value="low">Low</option>
+                    <option value="medium">Medium</option>
+                    <option value="high">High</option>
+                </select>
+            </div>
+            <input class="searchbox" type="textbox">
+            
+            <div class="input-group">
+                <label for="taskDescription">Description & Plan*</label>
+                <textarea id="taskDescription" placeholder="Enter task description and plan details..." required></textarea>
+            </div>
+            
+            <div class="button-group">
+                <button type="submit" id="submitBtn">Add Task</button>
+            </div>
+        </form>
+        <ul id="todoList" class="todo-list">
+            <li class="empty-message">No tasks yet. Add a task to get started!</li>
+        </ul>
+    </div>
+</body>
+</html>
