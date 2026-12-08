@@ -1,56 +1,302 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>To-Do-List</title>
+
+    <title>TaskFlow | Task Management</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+
     <link rel="stylesheet" href="style.css">
-    <link rel="stylesheet" href="script.js">
-
-
+    <script src="script.js" defer></script>
 </head>
+
 <body>
-    <div class="container">
-        <h1>To do List</h1>
-        <form id="taskForm" class="input-section" onsubmit="handleSubmit(event)">
-            <div class="form-header">
-                <h2 id="formMode">Add New Task</h2>
-                <button type="button" id="cancelBtn" class="cancel-btn" onclick="cancelEdit()" style="display: none">Cancel Edit</button>
+
+    <div class="app-layout">
+
+        <!-- SIDEBAR -->
+        <aside class="sidebar" id="sidebar">
+
+            <div class="brand">
+                <div class="brand-icon">T</div>
+                <span>TaskFlow</span>
             </div>
-            <input type="hidden" id="taskId" value="">
-            
-            <div class="input-group">
-                <label for="taskTitle">Task Title*</label>
-                <input type="text" id="taskTitle" placeholder="Enter task title..." required>
+
+            <div class="sidebar-label">WORKSPACE</div>
+
+            <nav class="navigation">
+                <button class="nav-item active" data-filter="all">
+                    <span class="nav-icon">▦</span>
+                    Dashboard
+                </button>
+
+                <button class="nav-item" data-filter="pending">
+                    <span class="nav-icon">◷</span>
+                    Pending Tasks
+                </button>
+
+                <button class="nav-item" data-filter="completed">
+                    <span class="nav-icon">✓</span>
+                    Completed
+                </button>
+
+                <button class="nav-item" data-filter="overdue">
+                    <span class="nav-icon">!</span>
+                    Overdue Tasks
+                </button>
+            </nav>
+
+            <div class="sidebar-label category-label">CATEGORIES</div>
+
+            <nav class="navigation">
+                <button class="nav-item category-nav" data-category="Personal">
+                    <span class="category-dot purple"></span>
+                    Personal
+                </button>
+
+                <button class="nav-item category-nav" data-category="Study">
+                    <span class="category-dot blue"></span>
+                    Study
+                </button>
+
+                <button class="nav-item category-nav" data-category="Work">
+                    <span class="category-dot green"></span>
+                    Work
+                </button>
+
+                <button class="nav-item category-nav" data-category="Other">
+                    <span class="category-dot orange"></span>
+                    Other
+                </button>
+            </nav>
+
+            <div class="sidebar-bottom">
+                <div class="sidebar-message">
+                    <h3>Stay organized.</h3>
+                    <p>Plan your work, prioritize what matters and make steady progress.</p>
+                </div>
+
+                <p class="sidebar-footer">TaskFlow · 2026</p>
             </div>
-            
-            <div class="input-group">
-                <label for="taskDueDate">Due Date*</label>
-                <input type="datetime-local" id="taskDueDate" required>
-            </div>
-            
-            <div class="input-group">
-                <label for="taskPriority">Priority*</label>
-                <select id="taskPriority" required>
-                    <option value="low">Low</option>
-                    <option value="medium">Medium</option>
-                    <option value="high">High</option>
-                </select>
-            </div>
-            <input class="searchbox" type="textbox">
-            
-            <div class="input-group">
-                <label for="taskDescription">Description & Plan*</label>
-                <textarea id="taskDescription" placeholder="Enter task description and plan details..." required></textarea>
-            </div>
-            
-            <div class="button-group">
-                <button type="submit" id="submitBtn">Add Task</button>
-            </div>
-        </form>
-        <ul id="todoList" class="todo-list">
-            <li class="empty-message">No tasks yet. Add a task to get started!</li>
-        </ul>
+
+        </aside>
+
+        <!-- MAIN AREA -->
+        <div class="main-wrapper">
+
+            <header class="topbar">
+
+                <button id="sidebarToggle" class="icon-button" type="button">
+                    <span class="menu-lines">☰</span>
+                    <span class="menu-label">Menu</span>
+                </button>
+
+                <div class="breadcrumb">
+                    <span>Workspace</span>
+                    <span>/</span>
+                    <strong id="pageTitle">Dashboard</strong>
+                </div>
+
+                <div class="topbar-right">
+                    <div class="today" id="today"></div>
+
+                    <button id="themeToggle" class="theme-toggle" type="button">
+                        Dark mode
+                    </button>
+                </div>
+
+            </header>
+
+            <main class="main-content">
+
+                <!-- PAGE INTRODUCTION -->
+                <div class="welcome-section">
+                    <div>
+                        <span class="eyebrow">YOUR WORKSPACE</span>
+                        <h1>Manage your tasks</h1>
+                        <p>Keep track of your work and stay focused on what matters.</p>
+                    </div>
+
+                    <button class="btn primary"
+                        onclick="document.getElementById('taskPanel').scrollIntoView({behavior:'smooth'})">
+                        + Add new task
+                    </button>
+                </div>
+
+                <!-- STATISTICS -->
+                <section class="dashboard">
+
+                    <div class="stat-card">
+                        <span class="stat-label">Total tasks</span>
+                        <h2 id="totalTasks">0</h2>
+                        <p>Tasks in your workspace</p>
+                    </div>
+
+                    <div class="stat-card">
+                        <span class="stat-label">Pending</span>
+                        <h2 id="pendingTasks">0</h2>
+                        <p>Tasks awaiting completion</p>
+                    </div>
+
+                    <div class="stat-card">
+                        <span class="stat-label">Completed</span>
+                        <h2 id="completedTasks">0</h2>
+                        <p>Tasks successfully finished</p>
+                    </div>
+
+                    <div class="stat-card alert-card">
+                        <span class="stat-label">Overdue</span>
+                        <h2 id="overdueTasks">0</h2>
+                        <p>Tasks past their due date</p>
+                    </div>
+
+                </section>
+
+                <!-- PROGRESS -->
+                <section class="progress-card">
+
+                    <div class="progress-heading">
+                        <div>
+                            <h3>Completion progress</h3>
+                            <p>Your overall task completion rate.</p>
+                        </div>
+
+                        <strong id="progressPercent">0%</strong>
+                    </div>
+
+                    <div class="progress-track">
+                        <div class="progress-fill" id="progressFill"></div>
+                    </div>
+
+                </section>
+
+                <!-- TASK FORM -->
+                <section class="panel" id="taskPanel">
+
+                    <div class="section-heading">
+                        <div>
+                            <span class="eyebrow">TASK MANAGEMENT</span>
+                            <h2 id="formHeading">Create a new task</h2>
+                            <p>Add the details of your upcoming task.</p>
+                        </div>
+
+                        <button id="cancelBtn" class="btn secondary hidden" type="button">
+                            Cancel
+                        </button>
+                    </div>
+
+                    <form id="taskForm">
+
+                        <input type="hidden" id="taskId">
+
+                        <div class="form-grid">
+
+                            <div class="field">
+                                <label for="taskTitle">Task title *</label>
+                                <input type="text" id="taskTitle" placeholder="Enter task title" maxlength="100"
+                                    required>
+                            </div>
+
+                            <div class="field">
+                                <label for="taskDueDate">Due date *</label>
+                                <input type="datetime-local" id="taskDueDate" required>
+                            </div>
+
+                            <div class="field">
+                                <label for="taskPriority">Priority</label>
+                                <select id="taskPriority">
+                                    <option value="low">Low</option>
+                                    <option value="medium" selected>Medium</option>
+                                    <option value="high">High</option>
+                                </select>
+                            </div>
+
+                            <div class="field">
+                                <label for="taskCategory">Category</label>
+                                <select id="taskCategory">
+                                    <option value="Personal">Personal</option>
+                                    <option value="Study">Study</option>
+                                    <option value="Work">Work</option>
+                                    <option value="Other">Other</option>
+                                </select>
+                            </div>
+
+                            <div class="field full">
+                                <label for="taskDescription">Description *</label>
+                                <textarea id="taskDescription" rows="3" maxlength="500"
+                                    placeholder="Add a short description or plan..." required></textarea>
+                            </div>
+
+                        </div>
+
+                        <button type="submit" id="submitBtn" class="btn primary">
+                            + Add task
+                        </button>
+
+                    </form>
+
+                </section>
+
+                <!-- TASK LIST -->
+                <section class="panel">
+
+                    <div class="section-heading">
+                        <div>
+                            <span class="eyebrow">YOUR ACTIVITIES</span>
+                            <h2 id="listHeading">All tasks</h2>
+                            <p>Review, organize and update your tasks.</p>
+                        </div>
+
+                        <button id="clearCompleted" class="btn secondary" type="button">
+                            Clear completed
+                        </button>
+                    </div>
+
+                    <div class="toolbar">
+
+                        <input type="search" id="searchInput" placeholder="Search by title or description...">
+
+                        <select id="statusFilter">
+                            <option value="all">All statuses</option>
+                            <option value="pending">Pending</option>
+                            <option value="completed">Completed</option>
+                            <option value="overdue">Overdue</option>
+                        </select>
+
+                        <select id="priorityFilter">
+                            <option value="all">All priorities</option>
+                            <option value="high">High priority</option>
+                            <option value="medium">Medium priority</option>
+                            <option value="low">Low priority</option>
+                        </select>
+
+                    </div>
+
+                    <div class="task-list" id="todoList">
+                        <p class="empty-message">
+                            No tasks found. Add a task to get started.
+                        </p>
+                    </div>
+
+                </section>
+
+                <footer>
+                    <p>TaskFlow &copy; 2026. Designed for better productivity.</p>
+                </footer>
+
+            </main>
+
+        </div>
+
     </div>
+
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
 </body>
+
 </html>

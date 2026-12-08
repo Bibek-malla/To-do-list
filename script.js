@@ -1,210 +1,685 @@
-const taskForm = document.getElementById('taskForm');
-        const formMode = document.getElementById('formMode');
-        const taskId = document.getElementById('taskId');
-        const taskTitle = document.getElementById('taskTitle');
-        const taskDescription = document.getElementById('taskDescription');
-        const taskDueDate = document.getElementById('taskDueDate');
-        const taskPriority = document.getElementById('taskPriority');
-        const submitBtn = document.getElementById('submitBtn');
-        const cancelBtn = document.getElementById('cancelBtn');
-        const todoList = document.getElementById('todoList');
 
-        // Set minimum date for due date input
-        const now = new Date();
-        const localDateTime = new Date(now.getTime() - now.getTimezoneOffset() * 60000)
-                                .toISOString()
-                                .slice(0, 16);
-        taskDueDate.min = localDateTime;
+// TASKFLOW - TASK MANAGEMENT
 
-        // Load tasks from localStorage
-        let tasks = JSON.parse(localStorage.getItem('tasks')) || [];
-        
-        // Initialize the list
-        updateTodoList();
 
-        function handleSubmit(event) {
-            event.preventDefault();
-            
-            // Validate inputs
-            if (!taskTitle.value.trim() || !taskDescription.value.trim() || !taskDueDate.value || !taskPriority.value) {
-                return;
-            }
+const taskForm = document.getElementById("taskForm");
 
-            if (taskId.value) {
-                updateTask();
-            } else {
-                addTask();
-            }
+const taskId = document.getElementById("taskId");
+const taskTitle = document.getElementById("taskTitle");
+const taskDescription = document.getElementById("taskDescription");
+const taskDueDate = document.getElementById("taskDueDate");
+const taskPriority = document.getElementById("taskPriority");
+const taskCategory = document.getElementById("taskCategory");
+
+const todoList = document.getElementById("todoList");
+
+const submitBtn = document.getElementById("submitBtn");
+const cancelBtn = document.getElementById("cancelBtn");
+const formHeading = document.getElementById("formHeading");
+
+const searchInput = document.getElementById("searchInput");
+const statusFilter = document.getElementById("statusFilter");
+const priorityFilter = document.getElementById("priorityFilter");
+
+const themeToggle = document.getElementById("themeToggle");
+const sidebarToggle = document.getElementById("sidebarToggle");
+const sidebarOverlay = document.getElementById("sidebarOverlay");
+
+const pageTitle = document.getElementById("pageTitle");
+const listHeading = document.getElementById("listHeading");
+
+
+
+
+let tasks = [];
+
+try {
+    const savedTasks = JSON.parse(localStorage.getItem("tasks"));
+    tasks = Array.isArray(savedTasks) ? savedTasks : [];
+} catch (error) {
+    tasks = [];
+}
+
+
+// Current navigation filters
+let activeCategory = "all";
+
+
+
+
+function saveTasks() {
+    try {
+        localStorage.setItem("tasks", JSON.stringify(tasks));
+    } catch (error) {
+        alert("Unable to save tasks. Browser storage may be full.");
+    }
+}
+
+
+
+
+document.getElementById("today").textContent =
+    new Date().toLocaleDateString("en-US", {
+        weekday: "long",
+        month: "short",
+        day: "numeric",
+        year: "numeric"
+    });
+
+
+function setMinimumDate() {
+    const now = new Date();
+
+    now.setMinutes(
+        now.getMinutes() - now.getTimezoneOffset()
+    );
+
+    taskDueDate.min = now.toISOString().slice(0, 16);
+}
+
+setMinimumDate();
+
+
+function formatDate(dateString) {
+    if (!dateString) return "Not set";
+
+    return new Date(dateString).toLocaleString();
+}
+
+
+
+function escapeHTML(value) {
+    return String(value ?? "").replace(/[&<>"']/g, char => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#039;"
+    })[char]);
+}
+
+
+
+
+function isOverdue(task) {
+    return !task.completed &&
+        new Date(task.dueDate).getTime() < Date.now();
+}
+
+
+function getDueStatus(task) {
+
+    if (task.completed) return "Completed";
+
+    if (isOverdue(task)) return "Overdue";
+
+    const due = new Date(task.dueDate);
+
+    if (due.toDateString() === new Date().toDateString()) {
+        return "Due Today";
+    }
+
+    return "Upcoming";
+}
+
+
+
+
+function updateDashboard() {
+
+    const total = tasks.length;
+
+    const completed = tasks.filter(
+        task => task.completed
+    ).length;
+
+    const pending = total - completed;
+
+    const overdue = tasks.filter(
+        task => isOverdue(task)
+    ).length;
+
+    document.getElementById("totalTasks").textContent = total;
+
+    document.getElementById("pendingTasks").textContent = pending;
+
+    document.getElementById("completedTasks").textContent = completed;
+
+    document.getElementById("overdueTasks").textContent = overdue;
+
+    // Calculate completion percentage
+
+    const percentage = total === 0
+        ? 0
+        : Math.round((completed / total) * 100);
+
+    document.getElementById("progressPercent").textContent =
+        percentage + "%";
+
+    document.getElementById("progressFill").style.width =
+        percentage + "%";
+}
+
+
+
+taskForm.addEventListener("submit", function (event) {
+
+    event.preventDefault();
+
+    const title = taskTitle.value.trim();
+    const description = taskDescription.value.trim();
+    const dueDate = taskDueDate.value;
+
+    if (!title || !description || !dueDate) {
+        alert("Please complete all required fields.");
+        return;
+    }
+
+    if (isNaN(new Date(dueDate).getTime())) {
+        alert("Please enter a valid due date.");
+        return;
+    }
+
+    if (!taskId.value &&
+        new Date(dueDate).getTime() <= Date.now()) {
+
+        alert("Please select a future due date.");
+        return;
+    }
+
+    if (taskId.value) {
+        updateTask();
+    } else {
+        addTask();
+    }
+
+});
+
+
+function addTask() {
+
+    const task = {
+        id: Date.now(),
+        title: taskTitle.value.trim(),
+        description: taskDescription.value.trim(),
+        dueDate: taskDueDate.value,
+        priority: taskPriority.value,
+        category: taskCategory.value,
+        completed: false,
+        createdAt: new Date().toISOString()
+    };
+
+    tasks.push(task);
+
+    saveTasks();
+
+    resetForm();
+
+    refreshApp();
+
+    taskTitle.focus();
+}
+
+
+
+
+function editTask(id) {
+
+    const task = tasks.find(
+        task => task.id === id
+    );
+
+    if (!task) return;
+
+    taskId.value = task.id;
+
+    taskTitle.value = task.title;
+
+    taskDescription.value = task.description;
+
+    taskDueDate.value = task.dueDate;
+
+    taskPriority.value = task.priority;
+
+    taskCategory.value = task.category || "Other";
+
+    // Allow editing existing past-due tasks
+    taskDueDate.min = "";
+
+    formHeading.textContent = "Edit task";
+
+    submitBtn.textContent = "Update task";
+
+    cancelBtn.classList.remove("hidden");
+
+    document.getElementById("taskPanel").scrollIntoView({
+        behavior: "smooth",
+        block: "start"
+    });
+
+    taskTitle.focus();
+}
+
+
+
+function updateTask() {
+
+    const id = Number(taskId.value);
+
+    const index = tasks.findIndex(
+        task => task.id === id
+    );
+
+    if (index === -1) return;
+
+    tasks[index] = {
+        ...tasks[index],
+        title: taskTitle.value.trim(),
+        description: taskDescription.value.trim(),
+        dueDate: taskDueDate.value,
+        priority: taskPriority.value,
+        category: taskCategory.value,
+        lastUpdated: new Date().toISOString()
+    };
+
+    saveTasks();
+
+    resetForm();
+
+    refreshApp();
+}
+
+
+
+
+function resetForm() {
+
+    taskForm.reset();
+
+    taskId.value = "";
+
+    formHeading.textContent = "Create a new task";
+
+    submitBtn.textContent = "+ Add task";
+
+    cancelBtn.classList.add("hidden");
+
+    setMinimumDate();
+}
+
+cancelBtn.addEventListener("click", resetForm);
+
+
+
+
+function toggleTask(id) {
+
+    const task = tasks.find(
+        task => task.id === id
+    );
+
+    if (!task) return;
+
+    task.completed = !task.completed;
+
+    task.lastUpdated = new Date().toISOString();
+
+    saveTasks();
+
+    refreshApp();
+}
+
+
+
+function deleteTask(id) {
+
+    if (!confirm("Are you sure you want to delete this task?")) {
+        return;
+    }
+
+    tasks = tasks.filter(
+        task => task.id !== id
+    );
+
+    if (Number(taskId.value) === id) {
+        resetForm();
+    }
+
+    saveTasks();
+
+    refreshApp();
+}
+
+
+
+
+document.getElementById("clearCompleted")
+    .addEventListener("click", function () {
+
+        const completedCount = tasks.filter(
+            task => task.completed
+        ).length;
+
+        if (completedCount === 0) {
+            alert("There are no completed tasks.");
+            return;
         }
 
-        function addTask() {
-            const task = {
-                id: Date.now(),
-                title: taskTitle.value.trim(),
-                description: taskDescription.value.trim(),
-                dueDate: taskDueDate.value,
-                priority: taskPriority.value,
-                completed: false,
-                createdAt: new Date().toISOString()
-            };
-
-            tasks.push(task);
-            saveTasks();
-            updateTodoList();
-            
-            // Reset form
-            taskForm.reset();
-            
-            // Set focus back to title input
-            taskTitle.focus();
+        if (!confirm("Delete all completed tasks?")) {
+            return;
         }
 
-        function editTask(id) {
-            const task = tasks.find(t => t.id === parseInt(id));
-            if (!task) return;
+        tasks = tasks.filter(
+            task => !task.completed
+        );
 
-            // Switch to edit mode
-            formMode.textContent = 'Edit Task';
-            submitBtn.textContent = 'Update Task';
-            cancelBtn.style.display = 'block';
-            
-            // Fill form with task data
-            taskId.value = task.id;
-            taskTitle.value = task.title;
-            taskDescription.value = task.description;
-            
-            // Format date for datetime-local input
-            if (task.dueDate) {
-                const dueDate = new Date(task.dueDate);
-                const formattedDate = new Date(dueDate.getTime() - dueDate.getTimezoneOffset() * 60000)
-                                        .toISOString()
-                                        .slice(0, 16);
-                taskDueDate.value = formattedDate;
-            } else {
-                taskDueDate.value = '';
-            }
-            
-            taskPriority.value = task.priority;
-            
-            // Scroll to form and focus on title
-            taskForm.scrollIntoView({ behavior: 'smooth' });
-            taskTitle.focus();
+        saveTasks();
+
+        refreshApp();
+    });
+
+
+
+
+searchInput.addEventListener("input", renderTasks);
+
+statusFilter.addEventListener("change", renderTasks);
+
+priorityFilter.addEventListener("change", renderTasks);
+
+
+
+
+function renderTasks() {
+
+    const search = searchInput.value.toLowerCase().trim();
+
+    const status = statusFilter.value;
+
+    const priority = priorityFilter.value;
+
+    let filteredTasks = tasks.filter(task => {
+
+        const matchesSearch =
+            task.title.toLowerCase().includes(search) ||
+            task.description.toLowerCase().includes(search) ||
+            (task.category || "Other").toLowerCase().includes(search);
+
+        const matchesPriority =
+            priority === "all" ||
+            task.priority === priority;
+
+        const matchesCategory =
+            activeCategory === "all" ||
+            (task.category || "Other") === activeCategory;
+
+        let matchesStatus = true;
+
+        if (status === "pending") {
+            matchesStatus = !task.completed;
         }
 
-        function updateTask() {
-            const id = parseInt(taskId.value);
-            const taskIndex = tasks.findIndex(t => t.id === id);
-            
-            if (taskIndex === -1) return;
-            
-            // Update task with form values but preserve creation date and completion status
-            tasks[taskIndex] = {
-                ...tasks[taskIndex],
-                title: taskTitle.value.trim(),
-                description: taskDescription.value.trim(),
-                dueDate: taskDueDate.value,
-                priority: taskPriority.value,
-                lastUpdated: new Date().toISOString()
-            };
-            
-            saveTasks();
-            updateTodoList();
-            cancelEdit();
+        else if (status === "completed") {
+            matchesStatus = task.completed;
         }
 
-        function cancelEdit() {
-            // Reset form and switch back to add mode
-            taskForm.reset();
-            taskId.value = '';
-            formMode.textContent = 'Add New Task';
-            submitBtn.textContent = 'Add Task';
-            cancelBtn.style.display = 'none';
+        else if (status === "overdue") {
+            matchesStatus = isOverdue(task);
         }
 
-        function toggleTask(id) {
-            const task = tasks.find(t => t.id === id);
-            if (task) {
-                task.completed = !task.completed;
-                saveTasks();
-                updateTodoList();
-            }
+        return matchesSearch &&
+            matchesPriority &&
+            matchesCategory &&
+            matchesStatus;
+
+    });
+
+
+    // Sort incomplete tasks first and then by due date
+
+    filteredTasks.sort((a, b) => {
+
+        if (a.completed !== b.completed) {
+            return Number(a.completed) - Number(b.completed);
         }
 
-        function deleteTask(id) {
-            if (confirm('Are you sure you want to delete this task?')) {
-                tasks = tasks.filter(t => t.id !== id);
-                saveTasks();
-                updateTodoList();
-                
-                // If currently editing this task, cancel edit
-                if (parseInt(taskId.value) === id) {
-                    cancelEdit();
-                }
-            }
+        return new Date(a.dueDate) - new Date(b.dueDate);
+
+    });
+
+
+    if (filteredTasks.length === 0) {
+
+        todoList.innerHTML = `
+            <p class="empty-message">
+                No matching tasks found.
+                Try changing your filters or adding a task.
+            </p>
+        `;
+
+        return;
+    }
+
+
+    // Generate task cards
+
+    todoList.innerHTML = filteredTasks.map(task => {
+
+        const statusText = getDueStatus(task);
+
+        const dueClass =
+            statusText === "Overdue" ? "overdue" :
+                statusText === "Due Today" ? "due-today" : "";
+
+        const safePriority = [
+            "low", "medium", "high"
+        ].includes(task.priority) ? task.priority : "medium";
+
+        return `
+
+            <div class="task-item ${task.completed ? "completed" : ""}">
+
+                <input
+                    type="checkbox"
+                    class="task-check"
+                    ${task.completed ? "checked" : ""}
+                    onchange="toggleTask(${task.id})"
+                    aria-label="Complete task"
+                >
+
+                <div class="task-content">
+
+                    <div class="task-title">
+
+                        ${escapeHTML(task.title)}
+
+                        <span class="badge priority-${safePriority}">
+                            ${escapeHTML(safePriority.toUpperCase())}
+                        </span>
+
+                        <span class="badge category-badge">
+                            ${escapeHTML(task.category || "Other")}
+                        </span>
+
+                    </div>
+
+                    <div class="task-description">
+                        ${escapeHTML(task.description)}
+                    </div>
+
+                    <div class="task-meta">
+
+                        <span class="${dueClass}">
+                            Due: ${escapeHTML(formatDate(task.dueDate))}
+                        </span>
+
+                        <span>Status: ${statusText}</span>
+
+                        <span>
+                            Created: ${escapeHTML(formatDate(task.createdAt))}
+                        </span>
+
+                    </div>
+
+                </div>
+
+                <div class="task-actions">
+
+                    <button class="btn edit-btn"
+                        onclick="editTask(${task.id})">
+                        Edit
+                    </button>
+
+                    <button class="btn delete-btn"
+                        onclick="deleteTask(${task.id})">
+                        Delete
+                    </button>
+
+                </div>
+
+            </div>
+
+        `;
+
+    }).join("");
+
+}
+
+
+
+
+const navItems = document.querySelectorAll(".nav-item");
+
+function setActiveNav(selected) {
+
+    navItems.forEach(item => {
+        item.classList.remove("active");
+    });
+
+    selected.classList.add("active");
+}
+
+
+navItems.forEach(item => {
+
+    item.addEventListener("click", function () {
+
+        setActiveNav(this);
+
+        const filter = this.dataset.filter;
+        const category = this.dataset.category;
+
+        searchInput.value = "";
+        priorityFilter.value = "all";
+
+        if (filter) {
+
+            activeCategory = "all";
+
+            statusFilter.value = filter;
+
+            pageTitle.textContent = this.textContent.trim();
+
+            listHeading.textContent =
+                filter === "all" ? "All tasks" : this.textContent.trim();
+
         }
 
-        function formatDate(dateString) {
-            if (!dateString) return '';
-            const date = new Date(dateString);
-            return date.toLocaleString();
+        else if (category) {
+
+            activeCategory = category;
+
+            statusFilter.value = "all";
+
+            pageTitle.textContent = category;
+
+            listHeading.textContent = category + " tasks";
+
         }
 
-        function isDueSoon(dateString) {
-            if (!dateString) return false;
-            const dueDate = new Date(dateString);
-            const now = new Date();
-            const diffTime = dueDate - now;
-            const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-            return diffDays <= 2 && diffDays >= 0;
+        renderTasks();
+
+        if (window.innerWidth <= 700) {
+            closeMobileSidebar();
         }
 
-        function updateTodoList() {
-            if (tasks.length === 0) {
-                todoList.innerHTML = '<li class="empty-message">No tasks yet. Add a task to get started!</li>';
-                return;
-            }
+    });
 
-            // Sort tasks by due date and completion status
-            const sortedTasks = [...tasks].sort((a, b) => {
-                if (a.completed !== b.completed) return a.completed ? 1 : -1;
-                if (!a.dueDate && !b.dueDate) return 0;
-                if (!a.dueDate) return 1;
-                if (!b.dueDate) return -1;
-                return new Date(a.dueDate) - new Date(b.dueDate);
-            });
+});
 
-            todoList.innerHTML = sortedTasks
-                .map(task => `
-                    <li class="todo-item ${task.completed ? 'completed' : ''}">
-                        <input type="checkbox" 
-                               ${task.completed ? 'checked' : ''} 
-                               onchange="toggleTask(${task.id})">
-                        <div class="todo-content">
-                            <div class="todo-title">
-                                ${task.title}
-                                <span class="priority-badge priority-${task.priority}">
-                                    ${task.priority.charAt(0).toUpperCase() + task.priority.slice(1)}
-                                </span>
-                            </div>
-                            <div class="todo-description">${task.description}</div>
-                            <div class="todo-meta">
-                                Due: <span class="${isDueSoon(task.dueDate) ? 'due-soon' : ''}">
-                                    ${formatDate(task.dueDate)}
-                                </span>
-                                <br>
-                                Created: ${formatDate(task.createdAt)}
-                                ${task.lastUpdated ? `<br>Updated: ${formatDate(task.lastUpdated)}` : ''}
-                            </div>
-                        </div>
-                        <div class="todo-actions">
-                            <button class="edit-btn" onclick="editTask(${task.id})">Edit</button>
-                            <button class="delete-btn" onclick="deleteTask(${task.id})">Delete</button>
-                        </div>
-                    </li>
-                `)
-                .join('');
-        }
 
-        function saveTasks() {
-            localStorage.setItem('tasks', JSON.stringify(tasks));
-        }
+
+function closeMobileSidebar() {
+    document.body.classList.remove("mobile-sidebar-open");
+}
+
+
+sidebarToggle.addEventListener("click", function () {
+
+    if (window.innerWidth <= 700) {
+
+        document.body.classList.toggle("mobile-sidebar-open");
+
+    } else {
+
+        document.body.classList.toggle("sidebar-collapsed");
+
+    }
+
+});
+
+
+sidebarOverlay.addEventListener("click", closeMobileSidebar);
+
+
+
+
+function updateThemeButton() {
+
+    const isDark = document.body.classList.contains("dark");
+
+    themeToggle.textContent = isDark ? "Light mode" : "Dark mode";
+}
+
+
+// Restore saved theme
+
+if (localStorage.getItem("theme") === "dark") {
+    document.body.classList.add("dark");
+}
+
+updateThemeButton();
+
+
+// Toggle theme
+
+themeToggle.addEventListener("click", function () {
+
+    document.body.classList.toggle("dark");
+
+    const isDark = document.body.classList.contains("dark");
+
+    localStorage.setItem(
+        "theme",
+        isDark ? "dark" : "light"
+    );
+
+    updateThemeButton();
+
+});
+
+
+
+
+function refreshApp() {
+
+    updateDashboard();
+
+    renderTasks();
+
+}
+
+
+
+
+refreshApp();
